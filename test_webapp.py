@@ -356,10 +356,10 @@ print("\n[2b] CSS")
 try:
     with open("frontend/css/style.css") as f:
         css = f.read()
-    check("CSS has dark background", "#0b0c0e" in css or "#0f0f1a" in css)
-    check("CSS has video-container", ".video-container" in css)
+    check("CSS shows keyboard focus", ":focus-visible" in css)
+    check("CSS has camera panel", 'class="camera"' in html and ".camera {" in css)
     check("CSS has sentence-box", ".sentence-box" in css)
-    check("CSS has prediction-label", ".prediction-label" in css)
+    check("CSS has letter", 'class="letter"' in html and ".letter {" in css)
     check("CSS has confidence-bar", ".confidence-bar" in css)
     check("CSS has responsive breakpoint", "@media" in css and "max-width" in css)
     check("CSS has ROI box", ".roi-box" in css)

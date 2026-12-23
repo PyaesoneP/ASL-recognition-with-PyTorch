@@ -14,6 +14,15 @@ class ASLApp {
         this.statusIndicator = document.getElementById('statusIndicator');
         this.statusDot = this.statusIndicator.querySelector('.status-dot');
         this.statusText = this.statusIndicator.querySelector('.status-text');
+        this.cameraNote = document.getElementById('cameraNote');
+        this.cameraText = document.getElementById('cameraText');
+        this.letters = new Map([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => {
+            const item = document.createElement('li');
+            item.textContent = letter;
+            document.getElementById('alphabet').append(item);
+            return [letter, item];
+        }));
+        this.showLetter(null);
 
         this.sentence = new SentenceManager();
         this.sentence.onSentenceUpdate = (action, prediction) => this.handleSentenceAction(action, prediction);
@@ -59,7 +68,12 @@ class ASLApp {
             this.setStatus('ready', 'Ready');
         } catch (err) {
             console.error('Init error:', err);
-            this.setStatus('error', 'Error: ' + err.message);
+            const denied = err.name === 'NotAllowedError';
+            this.setStatus('error', denied ? 'Camera blocked' : 'Cannot start');
+            this.cameraNote.hidden = false;
+            this.cameraText.textContent = denied
+                ? 'The camera is blocked. Allow it in your browser’s address bar, then reload.'
+                : 'Could not start the camera. Check that one is connected and not in use by another app, then reload.';
         }
     }
 
@@ -100,6 +114,7 @@ class ASLApp {
             this.camera.start()
                 .then(() => {
                     this.isRunning = true;
+                    this.cameraNote.hidden = true;
                     this.setStatus('ready', 'Camera active');
                     resolve();
                 })
@@ -117,13 +132,13 @@ class ASLApp {
             const landmarks = results.multiHandLandmarks[0];
 
             drawConnectors(this.overlayCtx, landmarks, HAND_CONNECTIONS, {
-                color: '#ffb000',
-                lineWidth: 2
+                color: '#ffffff',
+                lineWidth: 3
             });
             drawLandmarks(this.overlayCtx, landmarks);
 
             this.roiBox.classList.add('active');
-            this.setStatus('detecting', 'Tracking');
+            this.setStatus('detecting', 'Reading your hand');
 
             const bbox = this.getBounds(landmarks);
             this.updateROIPosition(bbox);
@@ -141,8 +156,8 @@ class ASLApp {
             }
         } else {
             this.roiBox.classList.remove('active');
-            this.setStatus('ready', 'Live');
-            this.predictionLabel.textContent = '—';
+            this.setStatus('ready', 'Looking for a hand');
+            this.showLetter(null);
             this.confidenceFill.style.width = '0%';
             this.confidenceFill.className = 'confidence-fill';
             this.confidenceValue.textContent = '0%';
@@ -260,9 +275,18 @@ class ASLApp {
         clearTimeout(this._inflightTimer);
     }
 
+    // The big letter, and its place in the alphabet. "space" and "del" are words.
+    showLetter(sign) {
+        if (sign === this._sign) return;
+        this._sign = sign;
+        this.predictionLabel.textContent = sign === 'del' ? 'delete' : sign || '—';
+        this.predictionLabel.className = 'letter' + (!sign ? ' none' : sign.length > 1 ? ' word' : '');
+        this.letters.forEach((item, letter) => item.classList.toggle('on', letter === sign));
+    }
+
     updatePrediction(data) {
         if (data.prediction && data.prediction !== 'nothing' && data.prediction !== 'error') {
-            this.predictionLabel.textContent = data.prediction;
+            this.showLetter(data.prediction);
             const pct = Math.round((data.confidence || 0) * 100);
             this.confidenceFill.style.width = pct + '%';
             this.confidenceValue.textContent = pct + '%';
@@ -271,7 +295,7 @@ class ASLApp {
             const level = pct > 70 ? 'high' : pct > 40 ? 'med' : 'low';
             this.confidenceFill.className = 'confidence-fill ' + level;
         } else {
-            this.predictionLabel.textContent = '—';
+            this.showLetter(null);
             this.confidenceFill.style.width = '0%';
             this.confidenceFill.className = 'confidence-fill';
             this.confidenceValue.textContent = '0%';
@@ -343,8 +367,8 @@ function drawLandmarks(ctx, landmarks) {
         const x = landmarks[i].x * ctx.canvas.width;
         const y = landmarks[i].y * ctx.canvas.height;
         ctx.beginPath();
-        ctx.arc(x, y, 3, 0, 2 * Math.PI);
-        ctx.fillStyle = '#ffffff';
+        ctx.arc(x, y, 5, 0, 2 * Math.PI);
+        ctx.fillStyle = '#ff6a55';
         ctx.fill();
     }
 }

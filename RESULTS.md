@@ -1,7 +1,7 @@
 # Results
 
 Reproducible results for the ASL recognition system. Every number here is traceable to
-a committed artifact — [outputs/train.log](outputs/train.log), the training notebook's
+a recorded source: `outputs/train.log` (kept on the training machine, not in this repo), the training notebook's
 executed output cells, or a `benchmark.py` run — not to prose. Where a number is not yet
 measured, it says so explicitly rather than guessing.
 
@@ -54,7 +54,7 @@ footprint and lowest latency.
 
 MobileNetV2 retrained on `datasets/combined_cropped` via
 [train_and_export.py](train_and_export.py) and exported to ONNX. Source:
-[outputs/train.log](outputs/train.log).
+`outputs/train.log`.
 
 | | |
 |---|---|
@@ -69,7 +69,7 @@ MobileNetV2 retrained on `datasets/combined_cropped` via
 checkpoint selection and no file appears twice, but the split was random over consecutive
 video frames, so most test images have a near-identical neighbour in train. The figure
 mostly shows the model recognises recordings it has already seen. Source:
-[outputs/train.log](outputs/train.log) + `outputs/metrics/test_accuracy.txt`.
+`outputs/train.log` + `outputs/metrics/test_accuracy.txt`.
 
 [train_and_export.py](train_and_export.py) now splits each recording into contiguous runs
 with a gap between them ([src/splits.py](src/splits.py)). **The model has not been retrained
