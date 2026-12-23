@@ -125,7 +125,7 @@ datasets/
 1. **Collection**: Webcam captures ROI-cropped images per class (~600 images/class, 29 classes ≈ 17.4k images)
 2. **Hand-cropping**: `crop_dataset.py` re-crops the dataset to the MediaPipe hand region, matching the live app (ADR-007)
 3. **Augmentation**: Random crop, horizontal flip, color jitter, rotation, and normalization during training
-4. **Training**: Deterministic stratified per-class train/val split (no leakage across classes)
+4. **Training**: Deterministic per-class split into contiguous runs of frames, with a gap between them
 5. **Validation**: Held-out per-class split for accuracy metrics
 6. **Inference**: Live frames processed with the same crop + transforms as training
 
