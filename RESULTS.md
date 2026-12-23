@@ -20,7 +20,7 @@ measured, it says so explicitly rather than guessing.
 | Source | Kaggle **ASL Alphabet** (~87K images) + **2,899** custom webcam captures |
 | Classes | **29** — A–Z, `del`, `nothing`, `space` |
 | Deployed training set | `datasets/combined_cropped` — **17,399** images, MediaPipe hand-cropped to 224×224 ([crop_dataset.py](crop_dataset.py)) |
-| Split (deployed) | **80 / 10 / 10** train/val/**test**, stratified within each class, seed 42 ([train_and_export.py](train_and_export.py)) → 13,921 / 1,739 / 1,739 |
+| Split (deployed) | **80 / 10 / 10** train/val/**test**, random within each class, seed 42 ([train_and_export.py](train_and_export.py)) → 13,921 / 1,739 / 1,739 |
 
 The crop step enforces **train/serve parity**: training images are cropped with the exact
 square-bbox + 25% padding math the browser uses at inference
@@ -65,11 +65,16 @@ MobileNetV2 retrained on `datasets/combined_cropped` via
 | Epochs | 15 (AdamW, cosine schedule, label smoothing 0.05) |
 | Export | ONNX opset 18, ~9.3 MB weights |
 
-The test set was held out of **both** training and checkpoint selection, so **99.54%** is
-an honest generalization estimate — not the val figure the model was tuned against. The
-split is verified stratified and leak-free: all 29 classes appear in train/val/test with
-zero path overlap. Source: [outputs/train.log](outputs/train.log) +
-`outputs/metrics/test_accuracy.txt`.
+**Read 99.54% as an upper bound.** The test images were held out of training and
+checkpoint selection and no file appears twice, but the split was random over consecutive
+video frames, so most test images have a near-identical neighbour in train. The figure
+mostly shows the model recognises recordings it has already seen. Source:
+[outputs/train.log](outputs/train.log) + `outputs/metrics/test_accuracy.txt`.
+
+[train_and_export.py](train_and_export.py) now splits each recording into contiguous runs
+with a gap between them ([src/splits.py](src/splits.py)). **The model has not been retrained
+with it yet**, so there is no leakage-resistant number to report. Expect it to be lower.
+Images from people who are not in the training set would be the real test.
 
 ---
 
@@ -129,8 +134,8 @@ python crop_dataset.py
 python train_and_export.py
 # 3. Benchmark the exported model (accuracy, P/R/F1, confusion matrix, latency)
 python benchmark.py --model outputs/models/best_mobilenet_v2.onnx --images datasets/combined_cropped
-# 4. Run the test suite (177 checks)
-python test_webapp.py && python test_edge_cases.py
+# 4. Run the test suite (needs the model: git lfs pull)
+pip install pytest httpx && pytest
 ```
 
 ## Honest limitations

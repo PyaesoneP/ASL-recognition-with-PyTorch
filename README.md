@@ -173,7 +173,8 @@ See [`docs/AGENTS.md`](docs/AGENTS.md) for full endpoint reference.
 ├── render.yaml          # Render single-container blueprint
 ├── benchmark.py         # ONNX model eval: accuracy, P/R/F1, confusion matrix, latency
 ├── test_webapp.py       # 115 unit/integration tests
-└── test_edge_cases.py   # 62 edge case tests
+├── test_edge_cases.py   # 62 edge case tests
+└── tests/               # pytest: runs both scripts, plus split and config checks
 ```
 
 ## Architecture

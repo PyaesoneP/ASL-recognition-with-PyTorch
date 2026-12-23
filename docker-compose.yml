@@ -6,7 +6,7 @@ services:
     volumes:
       - ./outputs/models:/app/outputs/models
     environment:
-      - MODEL_PATH=outputs/models/best_mobilenet_v2.pth
+      - MODEL_PATH=outputs/models/best_mobilenet_v2.onnx
       - MODEL_TYPE=mobilenet_v2
     expose:
       - "8000"

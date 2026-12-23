@@ -14,6 +14,8 @@ from torch.utils.data import DataLoader
 from torchvision import models, transforms
 from PIL import Image
 
+from src.splits import contiguous_split
+
 # ── Config ──────────────────────────────────────────────────────────────
 TRAIN_DIR = "datasets/combined_cropped"   # MediaPipe hand crops — matches the live app
 IMG_SIZE = 224
@@ -24,7 +26,7 @@ WEIGHT_DECAY = 1e-4
 LABEL_SMOOTHING = 0.05    # light — keeps calibration without capping confidence too hard
 DROPOUT = 0.3
 FREEZE_BLOCKS = 4          # freeze the first N of MobileNetV2's 19 feature blocks
-VAL_FRACTION = 0.10        # 80/10/10 train/val/test split, stratified per class
+VAL_FRACTION = 0.10        # 80/10/10 train/val/test split, contiguous within each class
 TEST_FRACTION = 0.10       # held out of BOTH train and val (no leakage)
 SEED = 42
 
@@ -91,24 +93,17 @@ def gather_samples(root_dir):
     return per_class
 
 
-# ── Stratified train/val split ──────────────────────────────────────────
-# Bug fix: the previous code took the first 85%% / last 15%% of a list that was
-# ordered class-by-class, so entire classes landed in val and were never
-# trained. We now split WITHIN each class so both sets cover all 29 classes.
-per_class = gather_samples(TRAIN_DIR)
+# ── Contiguous per-class split ──────────────────────────────────────────
+# The images are consecutive video frames. Shuffling before splitting put
+# near-duplicates of the test frames in train; see src/splits.py.
 train_samples, val_samples, test_samples = [], [], []
 rng = random.Random(SEED)
-for cls_idx, items in per_class.items():
-    rng.shuffle(items)
-    n = len(items)
-    # Carve a held-out TEST set and a VAL set WITHIN each class so all 29
-    # classes appear in every split and test never overlaps train/val — the
-    # test number is a real generalisation estimate, not leaked training data.
-    n_test = max(1, int(n * TEST_FRACTION)) if n > 2 else 0
-    n_val = max(1, int(n * VAL_FRACTION)) if n > 2 else 0
-    test_samples.extend(items[:n_test])
-    val_samples.extend(items[n_test:n_test + n_val])
-    train_samples.extend(items[n_test + n_val:])
+for cls_idx, items in gather_samples(TRAIN_DIR).items():
+    parts = contiguous_split([path for path, _ in items], VAL_FRACTION, TEST_FRACTION)
+    if items and not (parts[1] and parts[2]):
+        raise SystemExit(f"Class {CLASS_NAMES[cls_idx]!r}: too few images for a val and test split.")
+    for samples, paths in zip((train_samples, val_samples, test_samples), parts):
+        samples.extend((path, cls_idx) for path in paths)
 rng.shuffle(train_samples)
 
 train_ds = ASLDataset(train_samples, transform=train_transform)
@@ -224,6 +219,7 @@ with open("outputs/metrics/test_accuracy.txt", "w") as _f:
     _f.write(f"held_out_test_accuracy {test_acc:.4f}\n"
              f"test_images {test_total}\n"
              f"val_best {best_val_acc:.4f}\n"
+             f"split_method contiguous\n"
              f"split_train_val_test {1 - VAL_FRACTION - TEST_FRACTION:.2f}/"
              f"{VAL_FRACTION:.2f}/{TEST_FRACTION:.2f}\n")
 
