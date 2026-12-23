@@ -3,105 +3,68 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Real-time American Sign Language decoder — webcam hand-sign recognition running on-device.">
-    <meta name="theme-color" content="#0b0c0e">
-    <title>ASL · Decoder</title>
+    <meta name="description" content="Spell with your hand. Your webcam reads American Sign Language fingerspelling and writes it down, letter by letter.">
+    <meta name="theme-color" content="#cfe4f8">
+    <title>Fingerspelling reader</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="/static/css/style.css">
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
 </head>
 <body>
-    <div class="app-container">
-        <header class="system-rail">
-            <div class="brand">
-                <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-                    <g fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M4 9V4h5"/><path d="M23 4h5v5"/>
-                        <path d="M28 23v5h-5"/><path d="M9 28H4v-5"/>
-                    </g>
-                    <circle cx="16" cy="16" r="2.5" fill="currentColor"/>
+    <header>
+        <h1>Spell with your hand</h1>
+        <p class="status" id="statusIndicator" role="status">
+            <span class="status-dot"></span>
+            <span class="status-text">Starting…</span>
+        </p>
+    </header>
+
+    <main>
+        <section class="camera" aria-label="Camera">
+            <video id="video" playsinline autoplay muted></video>
+            <canvas id="overlay"></canvas>
+            <div class="roi-box" id="roiBox"></div>
+            <div class="camera-note" id="cameraNote">
+                <svg viewBox="0 0 200 200" aria-hidden="true">
+                    <g fill="none" stroke="#5f86c9" stroke-width="5" stroke-linecap="round"><path d="M100 184L62 136 40 98M100 184L78 104 66 46M100 184V98 34M100 184l20-80 16-54M100 184l40-58 24-32M62 136l16-32h44l18 22"/></g>
+                    <g fill="#fff"><circle cx="100" cy="184" r="8"/><circle cx="62" cy="136" r="6"/><circle cx="78" cy="104" r="6"/><circle cx="100" cy="98" r="6"/><circle cx="120" cy="104" r="6"/><circle cx="140" cy="126" r="6"/></g>
+                    <g fill="#ff6a55"><circle cx="40" cy="98" r="9"/><circle cx="66" cy="46" r="9"/><circle cx="100" cy="34" r="9"/><circle cx="136" cy="50" r="9"/><circle cx="164" cy="94" r="9"/></g>
                 </svg>
-                <span class="brand-name">ASL<span class="brand-sep">·</span>DECODER</span>
+                <p id="cameraText">Allow the camera to begin.</p>
             </div>
-            <div class="rail-readouts">
-                <span class="readout"><b>MODEL</b> MOBILENET-V2</span>
-                <span class="readout"><b>STREAM</b> 640×480</span>
-                <span class="readout"><b>UPTIME</b> <span id="clock">00:00</span></span>
-                <div class="status-indicator" id="statusIndicator">
-                    <span class="status-dot"></span>
-                    <span class="status-text">Initializing…</span>
-                </div>
+        </section>
+
+        <section class="reading" aria-label="Current letter">
+            <div class="letter" id="predictionLabel">—</div>
+            <div class="sure">
+                <span>Certainty</span><b id="confidenceValue">0%</b>
+                <div class="confidence-bar" id="confidenceBar"><div class="confidence-fill" id="confidenceFill"></div></div>
             </div>
-        </header>
+            <p>Hold one hand up, palm to the camera. Keep each letter still until it is written.</p>
+        </section>
 
-        <main class="main-content">
-            <section class="panel video-section">
-                <div class="panel-label"><span class="idx">01</span> Viewfinder</div>
-                <div class="video-container">
-                    <video id="video" playsinline autoplay></video>
-                    <canvas id="overlay"></canvas>
-                    <div class="roi-box" id="roiBox"></div>
-                    <div class="vf-frame" aria-hidden="true">
-                        <span class="vf-cross"></span>
-                        <span class="vf-scan"></span>
-                    </div>
-                    <div class="vf-ticks" aria-hidden="true">
-                        <span class="tick tl">CH·01</span>
-                        <span class="tick tr">REC <i></i></span>
-                        <span class="tick bl">640×480</span>
-                        <span class="tick br">f/2.0 · 30fps</span>
-                    </div>
-                </div>
-                <div class="prediction-display">
-                    <div class="readout-block sign">
-                        <div class="micro-label">Detected sign</div>
-                        <div class="prediction-label" id="predictionLabel">—</div>
-                    </div>
-                    <div class="readout-block conf">
-                        <div class="micro-label">Confidence <span class="conf-val" id="confidenceValue">0%</span></div>
-                        <div class="confidence-bar" id="confidenceBar">
-                            <div class="confidence-fill" id="confidenceFill"></div>
-                        </div>
-                        <div class="conf-scale"><span>0</span><span>50</span><span>100</span></div>
-                    </div>
-                </div>
-            </section>
+        <ol class="alphabet" id="alphabet" aria-hidden="true"></ol>
 
-            <section class="panel sentence-section">
-                <div class="panel-label">
-                    <span class="idx">02</span> Transcript
-                    <div class="sentence-controls">
-                        <button class="ctrl-btn" id="btnSpace" title="Space">Space</button>
-                        <button class="ctrl-btn" id="btnDel" title="Backspace">Del</button>
-                        <button class="ctrl-btn danger" id="btnClear" title="Clear all">Clear</button>
-                    </div>
-                </div>
-                <div class="sentence-box empty" id="sentenceBox">Start signing to build a sentence…</div>
-                <div class="keyboard-hints">
-                    <kbd>Space</kbd> add space
-                    <kbd>Backspace</kbd> delete last
-                    <kbd>C</kbd> clear all
-                </div>
-            </section>
-        </main>
-    </div>
+        <section class="written" aria-label="What you spelled">
+            <div class="sentence-box empty" id="sentenceBox" aria-live="polite">Start signing to build a sentence…</div>
+            <div class="controls">
+                <button id="btnSpace" type="button">Add space <kbd>Space</kbd></button>
+                <button id="btnDel" type="button">Delete <kbd>⌫</kbd></button>
+                <button id="btnClear" type="button">Clear <kbd>C</kbd></button>
+            </div>
+        </section>
+    </main>
 
-    <script>
-        // Uptime readout — isolated, cosmetic instrument detail.
-        (function () {
-            var el = document.getElementById('clock'), t0 = Date.now();
-            setInterval(function () {
-                var s = Math.floor((Date.now() - t0) / 1000);
-                var m = String(Math.floor(s / 60)).padStart(2, '0');
-                el.textContent = m + ':' + String(s % 60).padStart(2, '0');
-            }, 1000);
-        })();
-    </script>
+    <footer>
+        <p>Reads single letters, not full American Sign Language. J and Z need movement, so they are less reliable. Cropped images of your hand go to the server to be read.</p>
+        <a href="https://github.com/PyaesoneP/ASL-recognition-with-PyTorch">How it works</a>
+    </footer>
+
     <script src="/static/js/sentence.js"></script>
     <script src="/static/js/app.js"></script>
 </body>

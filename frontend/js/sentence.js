@@ -8,7 +8,7 @@ class SentenceManager {
         this.btnClear = document.getElementById('btnClear');
         this.btnSpace = document.getElementById('btnSpace');
         this.btnDel = document.getElementById('btnDel');
-        this.placeholder = 'Start signing to build a sentence...';
+        this.placeholder = 'Start signing to build a sentence…';
 
         this.bindEvents();
     }
@@ -29,7 +29,12 @@ class SentenceManager {
         document.addEventListener('keydown', (e) => {
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
 
-            if (e.key === ' ' && !e.ctrlKey && !e.metaKey) {
+            // Leave shortcuts alone (Ctrl+C copies, it must not clear), and let
+            // Space press a focused button or link.
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            if (e.key === ' ' && e.target.closest('button, a')) return;
+
+            if (e.key === ' ') {
                 e.preventDefault();
                 this.addSpace();
             } else if (e.key === 'Backspace') {
